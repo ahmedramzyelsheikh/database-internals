@@ -15,6 +15,59 @@
 
 ---
 
+## Diagrams at a glance
+
+> Rendered automatically by GitHub (Mermaid). Skim them before reading, and redraw them from memory after.
+
+**1. The memory hierarchy (latency per access)**
+
+```mermaid
+flowchart TD
+    REG["registers: 0 cycles"] --> L1["L1 cache 32-48 KiB: ~1 ns"]
+    L1 --> L2["L2 cache 1-2 MiB: ~4 ns"]
+    L2 --> L3["L3 cache, shared: ~15 ns"]
+    L3 --> DRAM["DRAM, local NUMA node: ~90 ns"]
+    DRAM --> REM["DRAM, remote node / CXL: ~150-250 ns"]
+    REM --> SSD["NVMe SSD 4 KiB read: ~10-100 µs"]
+    SSD --> OBJ["object storage request: ~10-100 ms"]
+    NOTE["every step down is roughly 3-100x slower:<br/>design for the level your data lives in"] -.-> DRAM
+```
+
+**2. Why an SSD amplifies writes**
+
+```mermaid
+flowchart TD
+    W(["overwrite logical page 7"]) --> FTL["FTL: write to a NEW physical page,<br/>mark the old one invalid"]
+    FTL --> FULL{"free blocks running low?"}
+    FULL -->|"no"| DONE(["done"])
+    FULL -->|"yes"| GC["garbage collection:<br/>copy still-valid pages out of a block,<br/>then erase the whole block"]
+    GC --> WA["extra device writes =<br/>device write amplification"]
+    WA --> DONE
+```
+
+**3. What a main-memory engine removes**
+
+```mermaid
+flowchart TB
+    subgraph disk ["Disk-oriented engine (OLTP Through the Looking Glass)"]
+        D1["buffer pool ~1/3 of instructions"]
+        D2["latching"]
+        D3["locking"]
+        D4["logging (ARIES)"]
+        D5["useful work ~12%"]
+    end
+    subgraph mem ["Main-memory engine"]
+        M1["no buffer pool: direct pointers"]
+        M2["latch-free / partitioned structures"]
+        M3["optimistic MVCC or single-threaded partitions"]
+        M4["logical or command logging"]
+        M5["most instructions are useful work"]
+    end
+    disk -->|"H-Store, Hekaton, HyPer"| mem
+```
+
+---
+
 ## 1. The memory hierarchy
 
 | Level | Size (per core / socket) | Latency | Bandwidth |

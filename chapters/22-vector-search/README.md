@@ -15,6 +15,48 @@
 
 ---
 
+## Diagrams at a glance
+
+> Rendered automatically by GitHub (Mermaid). Skim them before reading, and redraw them from memory after.
+
+**1. IVF search**
+
+```mermaid
+flowchart TD
+    Q(["query vector"]) --> CENT["compare with the 100 centroids<br/>(k-means, built offline)"]
+    CENT --> TOP["pick the nprobe nearest cells"]
+    TOP --> SCAN["scan only those cells' vectors<br/>(e.g. 4.6% of all vectors)"]
+    SCAN --> RANK["exact distance, keep top k"]
+    RANK --> OUT(["k nearest neighbours<br/>recall depends on nprobe"])
+```
+
+**2. HNSW: greedy search, layer by layer**
+
+```mermaid
+flowchart TD
+    E(["entry point, top layer"]) --> L2["Layer 2: few nodes, long links<br/>greedy walk toward the query"]
+    L2 -->|"closest node found:<br/>go down"| L1["Layer 1: more nodes<br/>continue the greedy walk"]
+    L1 -->|"go down"| L0["Layer 0: every vector, M links each<br/>beam search with ef_search candidates"]
+    L0 --> OUT(["top k results"])
+```
+
+**3. Picking an approximate nearest-neighbour index**
+
+```mermaid
+flowchart TD
+    S(["vectors to search"]) --> SIZE{"fits in RAM<br/>with a graph?"}
+    SIZE -->|"yes"| LAT{"lowest latency,<br/>high recall?"}
+    LAT -->|"yes"| HNSW["HNSW"]
+    LAT -->|"cheaper build,<br/>less memory"| IVF["IVF (IVFFlat)"]
+    SIZE -->|"no"| BIG{"billions of vectors?"}
+    BIG -->|"on one machine with SSD"| DANN["DiskANN: graph on SSD,<br/>PQ codes in RAM"]
+    BIG -->|"compress aggressively"| IVFPQ["IVF-PQ or binary quantization<br/>+ exact re-ranking"]
+    S --> FILT{"heavy metadata filters?"}
+    FILT -->|"yes"| FAW["filter-aware index (ACORN,<br/>Filtered-DiskANN) or partition by the filter"]
+```
+
+---
+
 ## 1. Embeddings and similarity
 
 A model maps text, images or users to **dense vectors** (typically 384–3072 dimensions) such that semantic similarity ≈ geometric proximity.

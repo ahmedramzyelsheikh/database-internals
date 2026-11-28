@@ -16,6 +16,56 @@
 
 ---
 
+## Diagrams at a glance
+
+> Rendered automatically by GitHub (Mermaid). Skim them before reading, and redraw them from memory after.
+
+**1. Inside a Parquet file**
+
+```mermaid
+flowchart TD
+    F[("sales.parquet")] --> RG0["Row group 0<br/>~128 MB of rows"]
+    F --> RG1["Row group 1"]
+    F --> FT["Footer: schema + per-chunk<br/>min / max / null count"]
+    RG0 --> CC1["Column chunk: city"]
+    RG0 --> CC2["Column chunk: amount"]
+    CC1 --> DP["Dictionary page<br/>Cairo, Doha, Giza ..."]
+    CC1 --> DAT["Data pages<br/>RLE / bit-packed codes"]
+    CC2 --> DAT2["Data pages<br/>PLAIN or BYTE_STREAM_SPLIT<br/>+ zstd / snappy"]
+    READER(["reader"]) -->|"step 1: read footer only"| FT
+    READER -->|"step 2: fetch only needed columns<br/>of row groups that can match"| CC2
+```
+
+**2. Picking an encoding for a column**
+
+```mermaid
+flowchart LR
+    S(["column segment"]) --> K{"type?"}
+    K -->|"strings"| CARD{"few distinct values?"}
+    CARD -->|"yes"| DICT["dictionary encoding<br/>(then RLE / bit-pack the codes)"]
+    CARD -->|"no"| FSST["FSST (random access)<br/>or zstd for cold data"]
+    K -->|"integers"| SORT{"sorted / clustered?"}
+    SORT -->|"yes, with repeats"| RLE["RLE"]
+    SORT -->|"yes, increasing"| DELTA["delta + bit-packing"]
+    SORT -->|"no"| FOR["frame of reference + bit-packing<br/>(PFOR if rare outliers)"]
+    K -->|"floats"| FL{"really decimals?"}
+    FL -->|"yes (12.34)"| ALP["ALP"]
+    FL -->|"time series"| GOR["Gorilla / Chimp XOR"]
+```
+
+**3. Zone maps + late materialization**
+
+```mermaid
+flowchart TD
+    Q(["WHERE sold_at in February<br/>SELECT sum(amount)"]) --> ZM{"zone map:<br/>min/max of sold_at<br/>per row group"}
+    ZM -->|"120 of 123 groups: cannot match"| SKIP["skipped, never read"]
+    ZM -->|"3 groups may match"| FILT["scan sold_at column only<br/>build a position list"]
+    FILT -->|"positions 8193, 8194 ..."| MAT["fetch amount ONLY<br/>at those positions"]
+    MAT --> AGG(["sum"])
+```
+
+---
+
 ## 1. Anatomy of analytical formats
 
 All of them are *PAX* at heart: rows are grouped into large horizontal chunks, and each chunk stores every

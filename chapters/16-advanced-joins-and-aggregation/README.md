@@ -15,6 +15,58 @@
 
 ---
 
+## Diagrams at a glance
+
+> Rendered automatically by GitHub (Mermaid). Skim them before reading, and redraw them from memory after.
+
+**1. Radix-partitioned hash join**
+
+```mermaid
+flowchart LR
+    R[("R")] --> PR["partition R by low bits of hash<br/>pass 1: fan-out fits the TLB"]
+    S[("S")] --> PS["partition S the same way"]
+    PR --> R0["R part 0"] & R1["R part 1"] & RN["R part N"]
+    PS --> S0["S part 0"] & S1["S part 1"] & SN["S part N"]
+    R0 & S0 --> J0["build + probe<br/>hash table fits in L2"]
+    R1 & S1 --> J1["build + probe"]
+    RN & SN --> JN["build + probe"]
+    J0 & J1 & JN --> OUT(["result"])
+```
+
+**2. Triangle query: binary joins vs worst-case optimal join**
+
+```mermaid
+flowchart TB
+    subgraph binary ["Binary plan"]
+        direction LR
+        E1["edges r"] --> J1["r join s on r.dst = s.src<br/>ALL 2-hop paths: up to N squared"]
+        E2["edges s"] --> J1
+        J1 --> J2["join t, close the triangle"]
+        E3["edges t"] --> J2
+    end
+    subgraph wcoj ["Leapfrog Triejoin"]
+        direction LR
+        A["for each a in r.src ∩ t.dst"] --> B["for each b in r.dst(a) ∩ s.src"]
+        B --> C["for each c in s.dst(b) ∩ t.src ∩ ..."]
+        C --> BOUND["work bounded by N^1.5 (AGM bound)"]
+    end
+    binary ~~~ wcoj
+```
+
+**3. Sideways information passing with a Bloom filter**
+
+```mermaid
+flowchart TD
+    DIM[("small dimension<br/>10k keys")] --> BUILD["hash build"]
+    BUILD --> BF["Bloom filter<br/>12 KB"]
+    BF -.->|"pushed down"| SCAN["scan of the big fact table<br/>1M rows"]
+    SCAN -->|"99% dropped early,<br/>no false negatives"| PROBE["hash probe<br/>on ~20k rows"]
+    BUILD --> PROBE
+    PROBE --> OUT(["joined rows"])
+```
+
+---
+
 ## 1. Hash tables for joins and aggregation
 
 A hash join's speed is the speed of its hash table: cache misses per probe and branch behaviour, not big-O.

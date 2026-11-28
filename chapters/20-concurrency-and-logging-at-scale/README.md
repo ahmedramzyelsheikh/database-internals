@@ -16,6 +16,47 @@
 
 ---
 
+## Diagrams at a glance
+
+> Rendered automatically by GitHub (Mermaid). Skim them before reading, and redraw them from memory after.
+
+**1. Silo's commit protocol (OCC without a global counter)**
+
+```mermaid
+flowchart TD
+    RUN(["run the transaction:<br/>record each read's TID word,<br/>buffer writes privately"]) --> LOCK["Phase 1: lock the write set<br/>in a global order (no deadlock)"]
+    LOCK --> EPOCH["read the current epoch"]
+    EPOCH --> VAL{"Phase 2: every read record<br/>still has the same TID and is unlocked?"}
+    VAL -->|"no"| ABORT(["abort, release locks, retry"])
+    VAL -->|"yes"| INST["Phase 3: install writes with a new TID<br/>(epoch + counter), release locks"]
+    INST --> GC(["durable when its epoch is logged<br/>(group commit per epoch)"])
+```
+
+**2. Fighting a hot row**
+
+```mermaid
+flowchart TD
+    HOT(["many transactions update one row"]) --> COMM{"are the updates commutative<br/>(+1, -1, max)?"}
+    COMM -->|"yes"| SPLIT["split counter / Doppel:<br/>N sub-rows, sum on read"]
+    COMM -->|"yes, with a bound<br/>(stock never below 0)"| ESC["escrow transactions"]
+    COMM -->|"no"| SHORT["shorten lock hold time:<br/>touch the row last,<br/>early lock release"]
+    SHORT --> BATCH["batch or queue the updates"]
+```
+
+**3. Optimistic lock coupling: readers never write shared memory**
+
+```mermaid
+flowchart TD
+    R(["read node N"]) --> V1["v1 = N.version<br/>(if locked: retry)"]
+    V1 --> READ["read keys / child pointer"]
+    READ --> V2{"N.version == v1?"}
+    V2 -->|"yes"| NEXT(["continue to the child"])
+    V2 -->|"no: a writer changed N"| R
+    W(["writer"]) --> WL["lock N, modify, version++, unlock"]
+```
+
+---
+
 ## 1. Where classic protocols break
 
 *Staring into the Abyss* (Yu, Bezerra, Pavlo, Devadas, Stonebraker, VLDB 2014) simulated **1000 cores** running seven protocols

@@ -15,6 +15,63 @@
 
 ---
 
+## Diagrams at a glance
+
+> Rendered automatically by GitHub (Mermaid). Skim them before reading, and redraw them from memory after.
+
+**1. Choosing a distributed join strategy**
+
+```mermaid
+flowchart TD
+    S(["R join S on k, N nodes"]) --> CO{"both partitioned on k?"}
+    CO -->|"yes"| COL["co-located join:<br/>0 bytes over the network"]
+    CO -->|"no"| SM{"one side small?"}
+    SM -->|"yes"| BC["broadcast the small side:<br/>(N-1) x small"]
+    SM -->|"no"| ONE{"one side already<br/>partitioned on k?"}
+    ONE -->|"yes"| REP1["repartition the other side only"]
+    ONE -->|"no"| REP2["shuffle both sides by hash(k)"]
+    REP2 --> SKEW{"hot keys?"}
+    SKEW -->|"yes"| SALT["salt hot keys or split<br/>skewed partitions (Spark AQE)"]
+```
+
+**2. Snowflake: storage and compute separated**
+
+```mermaid
+flowchart TB
+    CS["Cloud services<br/>metadata (FoundationDB), optimizer,<br/>transactions, security"]
+    subgraph compute ["Virtual warehouses (elastic, independent)"]
+        VW1["warehouse A<br/>ETL"]
+        VW2["warehouse B<br/>dashboards"]
+    end
+    CS --> VW1
+    CS --> VW2
+    VW1 -->|"local SSD cache"| S3[("object storage: immutable<br/>columnar micro-partitions")]
+    VW2 --> S3
+    CS -.->|"min/max per micro-partition<br/>prunes files before reading"| S3
+```
+
+**3. Lakehouse commit: two writers, one winner**
+
+```mermaid
+sequenceDiagram
+    participant A as Writer A
+    participant CAT as Catalog pointer
+    participant B as Writer B
+    A->>CAT: read current = snapshot 2
+    B->>CAT: read current = snapshot 2
+    A->>A: write data files + manifest for snapshot 3
+    B->>B: write data files + manifest
+    A->>CAT: compare-and-swap 2 to 3
+    CAT-->>A: OK, committed
+    B->>CAT: compare-and-swap 2 to 3
+    CAT-->>B: CONFLICT (current is 3)
+    B->>B: re-read snapshot 3, check for conflicting files
+    B->>CAT: compare-and-swap 3 to 4
+    CAT-->>B: OK, committed
+```
+
+---
+
 ## 1. Executing one query on many nodes
 
 A distributed plan is cut into **fragments** connected by **exchange** operators:

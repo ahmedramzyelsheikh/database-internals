@@ -16,6 +16,67 @@
 
 ---
 
+## Diagrams at a glance
+
+> Rendered automatically by GitHub (Mermaid). Skim them before reading, and redraw them from memory after.
+
+**1. Three ways to run the same filter + sum**
+
+```mermaid
+flowchart TB
+    subgraph volcano ["Volcano: one tuple per call"]
+        direction LR
+        V1["Agg.next()"] --> V2["Filter.next()"] --> V3["Scan.next()"]
+        VN["virtual call per tuple per operator<br/>low IPC"]
+    end
+    subgraph vector ["Vectorized: ~1000 values per call"]
+        direction LR
+        X1["Agg(vector)"] --> X2["Filter(vector)<br/>returns a selection vector"] --> X3["Scan(vector)"]
+        XN["tight loops, SIMD,<br/>call cost amortized"]
+    end
+    subgraph compiled ["Compiled: one fused loop"]
+        direction LR
+        C1["for each tuple:<br/>if amount gt 10: sum += amount"]
+        CN["values stay in registers,<br/>no calls at all"]
+    end
+    volcano ~~~ vector ~~~ compiled
+```
+
+**2. Pipelines and pipeline breakers**
+
+```mermaid
+flowchart BT
+    SC["scan customers"] --> F["filter country = EG"] --> BUILD["hash build"]:::breaker
+    SO["scan orders"] --> PROBE["hash probe"]
+    BUILD -.->|"hash table"| PROBE
+    PROBE --> AGG["group by + sum"]:::breaker
+    AGG --> OUT(["result"])
+    P1["pipeline 1"] -.- SC
+    P2["pipeline 2"] -.- SO
+    classDef breaker fill:#fff3e0,stroke:#e65100
+```
+
+**3. Morsel-driven scheduling**
+
+```mermaid
+sequenceDiagram
+    participant D as Dispatcher
+    participant W1 as Worker 1 (NUMA node 0)
+    participant W2 as Worker 2 (NUMA node 1)
+    W1->>D: give me work
+    D-->>W1: morsel 1 (10k tuples, local to node 0)
+    W2->>D: give me work
+    D-->>W2: morsel 2 (local to node 1)
+    W1->>D: done, next?
+    D-->>W1: morsel 3
+    Note over W2: slow morsel (skew)
+    W1->>D: done, next?
+    D-->>W1: morsel 4 (stolen from node 1)
+    Note over D,W2: no fixed partitioning: fast workers simply take more morsels
+```
+
+---
+
 ## 1. The CPU is the bottleneck now
 
 Once data is in memory (Chapter 03), the cost of a query is dominated by what the CPU does per tuple:

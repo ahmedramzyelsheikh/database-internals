@@ -14,6 +14,48 @@
 
 ---
 
+## Diagrams at a glance
+
+> Rendered automatically by GitHub (Mermaid). Skim them before reading, and redraw them from memory after.
+
+**1. Database cracking: each query sorts a little**
+
+```mermaid
+flowchart TD
+    C0["column copy, unsorted<br/>13 16 4 9 2 12 7 1 19 3 14 11 8 6"]
+    C0 -->|"Q1: 10 less than v less than 14"| C1["4 9 2 7 1 3 8 6 | 13 12 11 | 16 19 14<br/>3 pieces, cracker index: 10, 14"]
+    C1 -->|"Q2: 5 less than v less than 9<br/>touches only the first piece"| C2["4 2 1 3 | 7 6 8 | 9 | 13 12 11 | 16 19 14<br/>5 pieces"]
+    C2 -->|"many queries later"| CN["almost sorted:<br/>each query touches tiny pieces"]
+```
+
+**2. A recursive model index (RMI)**
+
+```mermaid
+flowchart TD
+    K(["key 777 777"]) --> ROOT["root model<br/>linear regression over all keys"]
+    ROOT -->|"predicts leaf 412 of 1000"| LEAF["leaf model 412<br/>slope, intercept, max error 37"]
+    LEAF -->|"predicted position 523 116"| SEARCH["binary search in<br/>[523 079, 523 153]"]
+    SEARCH --> POS(["exact position"])
+    BT["B-tree alternative:<br/>3-4 node visits, ~20 comparisons,<br/>MBs of index"] -.-> POS
+```
+
+**3. Which membership filter?**
+
+```mermaid
+flowchart TD
+    S(["need a filter"]) --> RANGE{"range queries:<br/>any key in a..b?"}
+    RANGE -->|"yes"| SURF["range filter: SuRF / Rosetta"]
+    RANGE -->|"no"| STATIC{"key set fixed<br/>(e.g. an SSTable)?"}
+    STATIC -->|"yes"| SPACE{"minimum space?"}
+    SPACE -->|"yes"| RIB["ribbon filter (~7 bits/key at 1%)"]
+    SPACE -->|"fast and simple"| XOR["xor filter (~8.2 bits/key)"]
+    STATIC -->|"no, inserts and deletes"| DEL{"need deletes?"}
+    DEL -->|"yes"| CUCK["cuckoo or quotient filter"]
+    DEL -->|"no"| BLK["blocked Bloom filter<br/>one cache miss per lookup"]
+```
+
+---
+
 ## 1. The design space of data structures
 
 Idreos and colleagues argue that every key-value data structure is a combination of a small set of **design primitives**:

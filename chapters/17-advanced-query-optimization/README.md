@@ -16,6 +16,54 @@
 
 ---
 
+## Diagrams at a glance
+
+> Rendered automatically by GitHub (Mermaid). Skim them before reading, and redraw them from memory after.
+
+**1. Cascades: the memo and how it is explored**
+
+```mermaid
+flowchart TD
+    G1["Group 1: orders ⋈ customers<br/>logical: Join(G2,G3), Join(G3,G2)<br/>physical: HashJoin, MergeJoin"]
+    G2["Group 2: orders<br/>SeqScan, IndexScan"]
+    G3["Group 3: customers<br/>SeqScan"]
+    G1 --> G2
+    G1 --> G3
+    TR["transformation rules<br/>commute, associate, push down"] -.->|"add logical expressions"| G1
+    IR["implementation rules<br/>Join to HashJoin / MergeJoin"] -.->|"add physical expressions"| G1
+    PROP["required property: sorted by id"] -.-> ENF["enforcer: Sort"] -.-> G1
+    BB["branch and bound:<br/>prune if cost exceeds best plan so far"] -.-> G1
+```
+
+**2. Unnesting a correlated subquery**
+
+```mermaid
+flowchart LR
+    subgraph before ["Before: SubPlan per row"]
+        C1["for each customer c"] --> SP["SubPlan: scan orders<br/>WHERE customer_id = c.id<br/>compute max(amount)"]
+        SP -->|"loops = 20 000"| C1
+    end
+    subgraph after ["After: aggregate once, then join"]
+        AG["orders GROUP BY customer_id<br/>max(amount)"] --> LJ["LEFT JOIN customers<br/>(keeps customers without orders)"]
+        CU[("customers")] --> LJ
+    end
+    before -->|"rewrite"| after
+```
+
+**3. A learned optimizer that steers the classic one (Bao)**
+
+```mermaid
+flowchart TD
+    Q(["query"]) --> HS["candidate hint sets<br/>(disable nested loop, disable index scan ...)"]
+    HS --> OPT["classic optimizer<br/>plans once per hint set"]
+    OPT --> MODEL["learned value model<br/>predicts each plan's latency"]
+    MODEL --> PICK["run the best plan"]
+    PICK --> EXP[("experience:<br/>plan, actual latency")]
+    EXP -->|"retrain (Thompson sampling)"| MODEL
+```
+
+---
+
 ## 1. Cascades in depth (Graefe, 1995)
 
 Cascades is **top-down**, **rule-driven** and **memoized**. It is used by SQL Server, Greenplum **Orca**, **Apache Calcite** (Volcano/Cascades
