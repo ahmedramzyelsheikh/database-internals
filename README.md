@@ -25,7 +25,7 @@ PostgreSQL server: we read raw pages with `pageinspect`, watch the buffer pool w
 `pg_buffercache`, walk a B+Tree by hand, reproduce the planner's estimates, trigger isolation
 anomalies and decode WAL records.
 
-> Every lab in `labs/` has been run end-to-end against PostgreSQL 18/19.
+> Every lab in `labs/` runs start to finish with `ON_ERROR_STOP` (verified on PostgreSQL 19; the labs target PostgreSQL 18+).
 
 ---
 
