@@ -40,3 +40,25 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+
+  # Chapter 13 — InnoDB.
+  #   docker compose up -d mysql
+  #   docker compose exec -T mysql mysql -uroot -proot -t lab < labs/13-innodb-internals.sql
+  mysql:
+    image: mysql:8.4
+    container_name: dbinternals-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: lab
+    ports:
+      - "53306:3306"
+    command:
+      - --innodb-buffer-pool-size=256M
+      - --performance-schema=ON
+    volumes:
+      - ./labs:/labs:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -proot --silent"]
+      interval: 3s
+      timeout: 3s
+      retries: 40

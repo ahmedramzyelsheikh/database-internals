@@ -9,7 +9,7 @@ A study guide built on classic textbooks and research papers, with SQL labs you 
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18-336791?logo=postgresql&logoColor=white)
 ![SQL](https://img.shields.io/badge/labs-runnable%20SQL-orange)
 ![Docker](https://img.shields.io/badge/lab-docker%20compose-2496ED?logo=docker&logoColor=white)
-![Chapters](https://img.shields.io/badge/chapters-12-success)
+![Chapters](https://img.shields.io/badge/chapters-13-success)
 
 </div>
 
@@ -50,6 +50,7 @@ anomalies and decode WAL records.
 | # | Chapter | Key ideas | Lab |
 |---|---------|-----------|-----|
 | 12 | [SQLite Internals](chapters/12-sqlite-internals/README.md) | file header, table vs index b-trees, record format, VDBE bytecode, rollback journal vs WAL, NGQP planner | [`12-sqlite-internals.sql`](labs/12-sqlite-internals.sql) (sqlite3 CLI) |
+| 13 | [MySQL InnoDB Internals](chapters/13-innodb-internals/README.md) | clustered index, pages/extents/segments, undo-based MVCC, next-key locks, midpoint LRU, redo + doublewrite | [`13-innodb-internals.sql`](labs/13-innodb-internals.sql) (MySQL 8.4) |
 
 📚 **[REFERENCES.md](REFERENCES.md)**: the curated bibliography (books, papers, courses, docs).
 📖 **[GLOSSARY.md](GLOSSARY.md)**: definitions of every term used in the chapters.
@@ -62,14 +63,21 @@ anomalies and decode WAL records.
 git clone https://github.com/ahmedramzyelsheikh/database-internals.git
 cd database-internals
 
-docker compose up -d                              # PostgreSQL 18 with all lab extensions
+docker compose up -d db                           # PostgreSQL 18 with all lab extensions
 docker compose exec db psql -U postgres -d lab    # interactive shell
 
 # run a full lab
 docker compose exec db psql -U postgres -d lab -f /labs/04-btree-indexes.sql
+
+# chapter 13: MySQL 8.4 / InnoDB
+docker compose up -d mysql
+docker compose exec -T mysql mysql -uroot -proot -t lab < labs/13-innodb-internals.sql
+
+# chapter 12: SQLite (needs the sqlite3 CLI)
+sqlite3 /tmp/lab12.db ".read labs/12-sqlite-internals.sql"
 ```
 
-The container has no volume, so `docker compose down && docker compose up -d` gives you a fresh database.
+The container has no volume, so `docker compose down && docker compose up -d db` gives you a fresh database.
 It listens on **port 55432** so it won't clash with a local PostgreSQL.
 
 <details>

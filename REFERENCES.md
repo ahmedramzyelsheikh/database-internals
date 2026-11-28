@@ -16,7 +16,11 @@ The chapter column says where each one is used.
 | | **Hironobu Suzuki**, *The Internals of PostgreSQL*, online book, [interdb.jp/pg](https://www.interdb.jp/pg/) | Free, diagram-rich: heap, MVCC, VACUUM, buffer manager, WAL, planner. | 02, 03, 07, 09, 10 |
 | ⭐ | **Egor Rogov**, *PostgreSQL 14 Internals*, Postgres Professional, 2023 ([free PDF](https://postgrespro.com/community/books/internals)) | The deepest book on PostgreSQL internals: isolation & MVCC, buffer cache & WAL, locks, query execution, index types. | 02, 03, 05, 06, 09, 10 |
 | | **Hans-Jürgen Schönig**, *Mastering PostgreSQL* (latest ed.), Packt | Operations-oriented complement. | 09, 11 |
-| | **Jeremy Cole**, [InnoDB internals blog series](https://blog.jcole.us/innodb/) | Page, record and B+Tree format of InnoDB, with diagrams. | 02, 04 |
+| | **Jeremy Cole**, [InnoDB internals blog series](https://blog.jcole.us/innodb/) | Page, record and B+Tree format of InnoDB, with diagrams. | 02, 04, 13 |
+| | **Silvia Botros, Jeremy Tinley**, *High Performance MySQL*, 4th ed., O'Reilly, 2021 (3rd ed.: Schwartz, Zaitsev, Tkachenko, 2012) | InnoDB buffer pool, redo, locking and schema design in practice. | 13 |
+| | **Jiang Chengyao (姜承尧)**, *MySQL技术内幕: InnoDB存储引擎* (*MySQL Internals: InnoDB Storage Engine*), 2nd ed., 2013 | Source-level walkthrough of InnoDB. | 13 |
+| | **Sibsankar Haldar**, *SQLite Database System: Design and Implementation*, 2nd ed., 2015 | Source-level walkthrough of SQLite's pager, b-tree and VDBE. | 12 |
+| | **Jay A. Kreibich**, *Using SQLite*, O'Reilly, 2010 | Practical SQLite, including transactions and the type system. | 12 |
 
 ### Textbooks
 
@@ -82,6 +86,7 @@ The chapter column says where each one is used.
 - N. Dayan, S. Idreos. *Dostoevsky.* SIGMOD 2018. (05)
 - Y. Matsunobu, S. Dong, H. Lee. *MyRocks: LSM-Tree Database Storage Engine Serving Facebook's Social Graph.* VLDB 2020. (05)
 - A. Crotty, V. Leis, A. Pavlo. *Are You Sure You Want to Use MMAP in Your Database Management System?* CIDR 2022. (03)
+- K. P. Gaffney, M. Prammer, L. Brasfield, D. R. Hipp, D. Kennedy, J. M. Patel. *SQLite: Past, Present, and Future.* VLDB 2022. (12)
 - M. Stonebraker, A. Pavlo. *What Goes Around Comes Around… And Around…* SIGMOD Record 53(2), 2024. (01)
 
 ### Query processing & optimization
