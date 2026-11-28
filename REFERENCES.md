@@ -144,6 +144,9 @@ The chapter column says where each one is used.
 
 ## 3. Courses & lectures
 
+The full list of advanced courses (TUM, BU, Harvard, Wisconsin, Berkeley, Stanford, EPFL, Edinburgh) and the chapters that cover each one
+is in **[COURSES.md](COURSES.md)**.
+
 | | Course | Link |
 |-|--------|------|
 | ⭐ | **CMU 15-445/645 Intro to Database Systems** (Andy Pavlo): lectures on YouTube, BusTub projects (buffer pool, B+Tree, executors, concurrency control) | [15445.courses.cs.cmu.edu](https://15445.courses.cs.cmu.edu/) |

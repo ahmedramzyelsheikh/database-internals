@@ -9,7 +9,7 @@ A study guide built on classic textbooks and research papers, with SQL labs you 
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18-336791?logo=postgresql&logoColor=white)
 ![SQL](https://img.shields.io/badge/labs-runnable%20SQL-orange)
 ![Docker](https://img.shields.io/badge/lab-docker%20compose-2496ED?logo=docker&logoColor=white)
-![Chapters](https://img.shields.io/badge/chapters-13-success)
+![Chapters](https://img.shields.io/badge/chapters-22-success)
 
 </div>
 
@@ -25,7 +25,7 @@ PostgreSQL server: we read raw pages with `pageinspect`, watch the buffer pool w
 `pg_buffercache`, walk a B+Tree by hand, reproduce the planner's estimates, trigger isolation
 anomalies and decode WAL records.
 
-> Every lab in `labs/` runs start to finish with stop-on-error: chapters 01–11 on PostgreSQL 18.7 (Docker) and 19, chapter 12 on SQLite 3.53, chapter 13 on MySQL 8.4.13 (Docker).
+> Every lab in `labs/` runs start to finish with stop-on-error: chapters 01–11 and 14–22 on PostgreSQL 18.7 (Docker; 01–11 also on 19), chapter 12 on SQLite 3.53, chapter 13 on MySQL 8.4.13 (Docker).
 
 ---
 
@@ -52,7 +52,22 @@ anomalies and decode WAL records.
 | 12 | [SQLite Internals](chapters/12-sqlite-internals/README.md) | file header, table vs index b-trees, record format, VDBE bytecode, rollback journal vs WAL, NGQP planner | [`12-sqlite-internals.sql`](labs/12-sqlite-internals.sql) (sqlite3 CLI) |
 | 13 | [MySQL InnoDB Internals](chapters/13-innodb-internals/README.md) | clustered index, pages/extents/segments, undo-based MVCC, next-key locks, midpoint LRU, redo + doublewrite | [`13-innodb-internals.sql`](labs/13-innodb-internals.sql) (MySQL 8.4) |
 
+**Part III: Advanced topics** (graduate courses: CMU 15-721, TUM moderndbs, BU CS 561, Harvard CS 265, Wisconsin CS 764, Stanford CS 245 …; see **[COURSES.md](COURSES.md)**)
+
+| # | Chapter | Key ideas | Lab |
+|---|---------|-----------|-----|
+| 14 | [Columnar Storage & Compression](chapters/14-columnar-storage-and-compression/README.md) | Parquet/ORC/Arrow, dictionary/RLE/FOR/delta, FSST, ALP, zone maps, late materialization | [`14-columnar-storage-and-compression.sql`](labs/14-columnar-storage-and-compression.sql) |
+| 15 | [Vectorization, Compilation & Scheduling](chapters/15-vectorization-and-compilation/README.md) | CPU costs, selection vectors, SIMD, produce/consume, adaptive execution, morsels, JIT | [`15-vectorization-and-compilation.sql`](labs/15-vectorization-and-compilation.sql) |
+| 16 | [Advanced Joins & Aggregation](chapters/16-advanced-joins-and-aggregation/README.md) | hash tables, radix joins, worst-case optimal joins, Bloom SIP, Memoize, window functions | [`16-advanced-joins-and-aggregation.sql`](labs/16-advanced-joins-and-aggregation.sql) |
+| 17 | [Advanced Query Optimization](chapters/17-advanced-query-optimization/README.md) | Cascades internals, DPccp/DPhyp, subquery unnesting, materialized views, learned optimizers | [`17-advanced-query-optimization.sql`](labs/17-advanced-query-optimization.sql) |
+| 18 | [Adaptive & Learned Indexes, Filters](chapters/18-adaptive-and-learned-indexes/README.md) | database cracking, RMI/PGM, cuckoo/xor/ribbon filters, Roaring bitmaps | [`18-adaptive-and-learned-indexes.sql`](labs/18-adaptive-and-learned-indexes.sql) |
+| 19 | [Modern Hardware & In-Memory DBs](chapters/19-modern-hardware-and-in-memory-databases/README.md) | caches/TLB/NUMA, NVMe & FTL, fsync, H-Store/Hekaton/HyPer, LeanStore/Umbra | [`19-modern-hardware-and-in-memory-databases.sql`](labs/19-modern-hardware-and-in-memory-databases.sql) |
+| 20 | [Concurrency & Logging at Scale](chapters/20-concurrency-and-logging-at-scale/README.md) | Silo, TicToc, hot spots & escrow, latch-free/OLC, MVCC GC, Aether, command logging | [`20-concurrency-and-logging-at-scale.sql`](labs/20-concurrency-and-logging-at-scale.sql) |
+| 21 | [Distributed Queries & Cloud-Native DBs](chapters/21-distributed-query-processing-and-cloud/README.md) | shuffle/broadcast joins, Spark/Dremel, Snowflake, Aurora, Neon, Iceberg/Delta | [`21-distributed-query-processing-and-cloud.sql`](labs/21-distributed-query-processing-and-cloud.sql) |
+| 22 | [Vector Search](chapters/22-vector-search/README.md) | embeddings, curse of dimensionality, IVF, PQ, HNSW, DiskANN, filtered search | [`22-vector-search.sql`](labs/22-vector-search.sql) |
+
 📚 **[REFERENCES.md](REFERENCES.md)**: the curated bibliography (books, papers, courses, docs).
+🎓 **[COURSES.md](COURSES.md)**: which chapters cover which university course, with study paths.
 📖 **[GLOSSARY.md](GLOSSARY.md)**: definitions of every term used in the chapters.
 
 ---
@@ -112,7 +127,12 @@ track_io_timing = on
 | *Backend developer: write faster queries* | 01 → 02 → 04 → 06 → 07 → 08 |
 | *DBA / SRE: operate PostgreSQL well* | 02 → 03 → 09 → 10 → 11 |
 | *Database engineer: build a DBMS* | all chapters in order + CMU 15-445 projects |
-| *Distributed systems* | 08 → 09 → 10 → 11 + Part II of Petrov + DDIA |
+| *Distributed systems* | 08 → 09 → 10 → 11 → 20 → 21 + Part II of Petrov + DDIA |
+| *Analytical engines (OLAP)* | 02 → 06 → 14 → 15 → 16 → 17 → 21 (CMU 15-721 order) |
+| *Storage engines & data structures* | 02 → 03 → 04 → 05 → 18 → 19 (BU CS 561, Harvard CS 265) |
+| *AI / retrieval systems* | 05 → 14 → 18 → 22 |
+
+More paths, mapped to university courses, are in [COURSES.md](COURSES.md).
 
 ---
 
@@ -158,6 +178,7 @@ The full annotated list is in **[REFERENCES.md](REFERENCES.md)**. The backbone:
 database-internals/
 ├── README.md                 ← you are here
 ├── REFERENCES.md             ← annotated bibliography
+├── COURSES.md                ← university courses mapped to chapters
 ├── GLOSSARY.md               ← terms A–Z
 ├── docker-compose.yml        ← PostgreSQL 18 lab environment
 ├── chapters/
