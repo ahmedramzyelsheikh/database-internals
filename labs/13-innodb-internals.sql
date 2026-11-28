@@ -104,7 +104,7 @@ FROM   mysql.innodb_index_stats
 WHERE  database_name = 'lab' AND table_name = 'orders_uuid' AND index_name = 'PRIMARY' AND stat_name = 'size';
 
 SELECT '=== 4. Clustered vs secondary lookups, covering indexes, hash joins ===' AS section;
-EXPLAIN FORMAT=TREE SELECT * FROM orders_seq WHERE id = 4242;                 -- one clustered descent
+EXPLAIN FORMAT=TREE SELECT * FROM orders_seq WHERE id = 4242;                 -- PK lookup: done once at optimization ("const")
 EXPLAIN FORMAT=TREE SELECT * FROM orders_seq WHERE customer_id = 42;          -- secondary -> PK -> clustered
 EXPLAIN FORMAT=TREE SELECT id FROM orders_seq WHERE customer_id = 42;         -- covering: PK is IN the secondary
 EXPLAIN FORMAT=TREE SELECT status, SUM(amount) FROM orders_seq
@@ -174,12 +174,12 @@ SELECT POOL_ID, POOL_SIZE, FREE_BUFFERS, DATABASE_PAGES, OLD_DATABASE_PAGES,
        MODIFIED_DATABASE_PAGES AS dirty_pages, PAGES_MADE_YOUNG, PAGES_NOT_MADE_YOUNG, HIT_RATE
 FROM   information_schema.INNODB_BUFFER_POOL_STATS;
 
-SELECT ROUND(100 * (1 - reads.v / NULLIF(requests.v, 0)), 3) AS hit_ratio_pct,
-       reads.v AS disk_reads, requests.v AS logical_reads
+SELECT ROUND(100 * (1 - r.v / NULLIF(q.v, 0)), 3) AS hit_ratio_pct,
+       r.v AS disk_reads, q.v AS logical_reads
 FROM   (SELECT VARIABLE_VALUE v FROM performance_schema.global_status
-        WHERE VARIABLE_NAME = 'Innodb_buffer_pool_reads') reads,
+        WHERE VARIABLE_NAME = 'Innodb_buffer_pool_reads') r,
        (SELECT VARIABLE_VALUE v FROM performance_schema.global_status
-        WHERE VARIABLE_NAME = 'Innodb_buffer_pool_read_requests') requests;
+        WHERE VARIABLE_NAME = 'Innodb_buffer_pool_read_requests') q;
 
 SELECT @@innodb_old_blocks_pct AS old_sublist_pct, @@innodb_old_blocks_time AS old_blocks_time_ms,
        @@innodb_read_ahead_threshold AS linear_read_ahead_threshold;
@@ -236,7 +236,7 @@ FROM   information_schema.INNODB_METRICS
 WHERE  NAME IN ('trx_rseg_history_len', 'purge_del_mark_records', 'purge_upd_exist_or_extern_records');
 
 -- Active transactions and their undo usage (run while another session has an open transaction)
-SELECT trx_id, trx_state, trx_started, trx_isolation_level, trx_rows_modified, trx_undo_log_entries
+SELECT trx_id, trx_state, trx_started, trx_isolation_level, trx_rows_modified, trx_rows_locked, trx_lock_structs
 FROM   information_schema.INNODB_TRX;
 
 -- INSTANT ADD COLUMN: only metadata changes, no table rebuild (8.0.29+: any position)
