@@ -25,7 +25,7 @@ PostgreSQL server: we read raw pages with `pageinspect`, watch the buffer pool w
 `pg_buffercache`, walk a B+Tree by hand, reproduce the planner's estimates, trigger isolation
 anomalies and decode WAL records.
 
-> Every lab in `labs/` runs start to finish with `ON_ERROR_STOP` (verified on PostgreSQL 19; the labs target PostgreSQL 18+).
+> Every lab in `labs/` runs start to finish with stop-on-error: chapters 01–11 on PostgreSQL 18.7 (Docker) and 19, chapter 12 on SQLite 3.53, chapter 13 on MySQL 8.4.13 (Docker).
 
 ---
 
