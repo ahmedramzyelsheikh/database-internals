@@ -9,7 +9,7 @@ A study guide built on classic textbooks and research papers, with SQL labs you 
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18-336791?logo=postgresql&logoColor=white)
 ![SQL](https://img.shields.io/badge/labs-runnable%20SQL-orange)
 ![Docker](https://img.shields.io/badge/lab-docker%20compose-2496ED?logo=docker&logoColor=white)
-![Chapters](https://img.shields.io/badge/chapters-11-success)
+![Chapters](https://img.shields.io/badge/chapters-12-success)
 
 </div>
 
@@ -44,6 +44,12 @@ anomalies and decode WAL records.
 | 09 | [Concurrency Control & MVCC](chapters/09-concurrency-control-mvcc/README.md) | 2PL, deadlocks, OCC, MVCC designs, SSI, VACUUM, HOT, wraparound | [`09-concurrency-control-mvcc.sql`](labs/09-concurrency-control-mvcc.sql) |
 | 10 | [WAL & Crash Recovery](chapters/10-wal-and-recovery/README.md) | write-ahead logging, ARIES, checkpoints, full-page writes, group commit | [`10-wal-and-recovery.sql`](labs/10-wal-and-recovery.sql) |
 | 11 | [Distributed Databases](chapters/11-distributed-databases/README.md) | replication, partitioning/sharding, 2PC, consensus (Paxos/Raft), CAP/PACELC | [`11-distributed-databases.sql`](labs/11-distributed-databases.sql) |
+
+**Case studies: one engine, end to end**
+
+| # | Chapter | Key ideas | Lab |
+|---|---------|-----------|-----|
+| 12 | [SQLite Internals](chapters/12-sqlite-internals/README.md) | file header, table vs index b-trees, record format, VDBE bytecode, rollback journal vs WAL, NGQP planner | [`12-sqlite-internals.sql`](labs/12-sqlite-internals.sql) (sqlite3 CLI) |
 
 📚 **[REFERENCES.md](REFERENCES.md)**: the curated bibliography (books, papers, courses, docs).
 📖 **[GLOSSARY.md](GLOSSARY.md)**: definitions of every term used in the chapters.
