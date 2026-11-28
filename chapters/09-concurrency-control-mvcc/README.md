@@ -11,6 +11,65 @@
 
 ---
 
+## Diagrams at a glance
+
+> Rendered automatically by GitHub (Mermaid). Skim them before reading, and redraw them from memory after.
+
+**1. Two-phase locking: grow, then shrink**
+
+```mermaid
+flowchart LR
+    S(["BEGIN"]) --> G1["lock A"] --> G2["lock B"] --> G3["lock C"]
+    G3 --> LP{{"lock point:<br/>all locks held"}}
+    LP --> R1["release A"] --> R2["release B"] --> R3["release C"] --> E(["END"])
+    subgraph grow ["growing phase: acquire only"]
+        G1
+        G2
+        G3
+    end
+    subgraph shrink ["shrinking phase: release only"]
+        R1
+        R2
+        R3
+    end
+    NOTE["Strict 2PL: hold exclusive locks until COMMIT,<br/>so the shrinking phase happens at commit"] -.-> shrink
+```
+
+**2. A deadlock is a cycle in the waits-for graph**
+
+```mermaid
+flowchart LR
+    T1(("T1")) -->|"waits for row 7002<br/>held by"| T2(("T2"))
+    T2 -->|"waits for row 7001<br/>held by"| T1
+    DET["deadlock detector<br/>(after deadlock_timeout)"] -.->|"abort one victim"| T2
+```
+
+**3. Is this tuple version visible to my snapshot? (PostgreSQL)**
+
+```mermaid
+flowchart TD
+    S(["tuple version"]) --> X1{"xmin committed and<br/>visible in my snapshot?"}
+    X1 -->|"no (aborted, in progress,<br/>or started after my snapshot)"| INV(["invisible"])
+    X1 -->|"yes"| X2{"xmax set?"}
+    X2 -->|"no"| VIS(["visible"])
+    X2 -->|"yes"| X3{"xmax committed and<br/>visible in my snapshot?"}
+    X3 -->|"yes: deleted before me"| INV
+    X3 -->|"no: aborted, in progress,<br/>only a row lock, or later"| VIS
+    HB["hint bits cache the commit status<br/>so pg_xact is read only once"] -.-> X1
+```
+
+**4. HOT update chain and pruning**
+
+```mermaid
+flowchart LR
+    IDX["index entry<br/>points to lp 1"] --> LP1["lp 1"]
+    LP1 -->|"before pruning"| V1["v1 (dead)"] -->|"t_ctid"| V2["v2 (dead)"] -->|"t_ctid"| V3["v3 (live)<br/>heap-only tuple"]
+    LP1 -.->|"after pruning:<br/>LP_REDIRECT"| V3
+    NOTE["same page + no indexed column changed<br/>= no new index entries"] -.-> V3
+```
+
+---
+
 ## 1. Two-Phase Locking (2PL)
 
 A transaction has a **growing phase** (acquire locks, release none) and a **shrinking phase**

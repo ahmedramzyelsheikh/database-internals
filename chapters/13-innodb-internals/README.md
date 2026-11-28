@@ -18,6 +18,75 @@ in-place updates with undo logs, a midpoint-LRU buffer pool, redo + doublewrite,
 
 ---
 
+## Diagrams at a glance
+
+> Rendered automatically by GitHub (Mermaid). Skim them before reading, and redraw them from memory after.
+
+**1. A consistent read walks the undo chain**
+
+```mermaid
+flowchart LR
+    ROW["clustered index row<br/>balance = 300<br/>DB_TRX_ID = 90"] -->|"DB_ROLL_PTR"| U2["undo record<br/>balance = 200<br/>trx 75"]
+    U2 -->|"roll ptr"| U1["undo record<br/>balance = 100<br/>trx 40"]
+    RV(["my read view:<br/>trx 90 and 75 not visible,<br/>trx 40 visible"]) -.-> ROW
+    RV -.-> U2
+    RV -.->|"returns 100"| U1
+    PURGE["purge threads delete undo<br/>no read view needs any more"] -.-> U1
+```
+
+**2. Next-key locks on an index with keys 10, 20, 30, 40**
+
+```mermaid
+flowchart TD
+    Q(["A: SELECT ... WHERE id BETWEEN 15 AND 30 FOR UPDATE"])
+    Q --> NK1
+    Q --> NK2
+    subgraph idx ["PRIMARY index, in key order"]
+        K10["record 10: free"]
+        subgraph NK1 ["next-key lock (10, 20]"]
+            G2["gap 10..20"] --> K20["record 20"]
+        end
+        subgraph NK2 ["next-key lock (20, 30]"]
+            G3["gap 20..30"] --> K30["record 30"]
+        end
+        K40["record 40: free"]
+        K10 --> G2
+        K30 --> K40
+    end
+    B1(["B: INSERT id 25"]) -.->|"BLOCKS: gap is locked"| G3
+    B2(["B: INSERT id 45"]) -.->|"OK: gap not locked"| K40
+    classDef locked fill:#ffebee,stroke:#c62828
+    class G2,K20,G3,K30 locked
+```
+
+**3. Midpoint-insertion LRU**
+
+```mermaid
+flowchart LR
+    NEW(["page read from disk"]) -->|"inserted at the midpoint"| OLDH
+    subgraph young ["young sublist (5/8): hot pages"]
+        YH["head (most recent)"] --- YT["..."]
+    end
+    subgraph old ["old sublist (3/8)"]
+        OLDH["midpoint"] --- OT["tail: evicted first"]
+    end
+    OLDH -->|"accessed again after<br/>innodb_old_blocks_time (1 s)"| YH
+    SCAN(["full table scan"]) -.->|"pages stay in the old<br/>sublist and age out"| OT
+```
+
+**4. Crash recovery in InnoDB**
+
+```mermaid
+flowchart TD
+    START(["mysqld starts after a crash"]) --> DW["Step 1 · doublewrite: restore torn pages<br/>from their intact copies"]
+    DW --> REDO["Step 2 · redo: apply the redo log<br/>from the checkpoint LSN"]
+    REDO --> OPEN["server accepts connections"]
+    OPEN --> UNDO["Step 3 · roll back unfinished transactions<br/>using undo (background)"]
+    UNDO --> PURGE["Step 4 · purge old versions"]
+```
+
+---
+
 ## 1. Architecture
 
 ```text

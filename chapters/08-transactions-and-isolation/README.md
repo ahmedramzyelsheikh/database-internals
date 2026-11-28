@@ -13,6 +13,69 @@
 
 ---
 
+## Diagrams at a glance
+
+> Rendered automatically by GitHub (Mermaid). Skim them before reading, and redraw them from memory after.
+
+**1. Which anomaly does each level prevent? (PostgreSQL)**
+
+```mermaid
+flowchart LR
+    subgraph levels ["Isolation level"]
+        RC["READ COMMITTED<br/>(default)"]
+        RR["REPEATABLE READ<br/>= snapshot isolation"]
+        SER["SERIALIZABLE<br/>= SSI"]
+    end
+    DR["dirty read"]:::blocked
+    NRR["non-repeatable read"]
+    PH["phantom"]
+    LU["lost update"]
+    WS["write skew"]
+    RC -->|"prevents"| DR
+    RR -->|"prevents"| NRR
+    RR -->|"prevents"| PH
+    RR -->|"prevents (error 40001)"| LU
+    SER -->|"prevents"| WS
+    classDef blocked fill:#e8f5e9,stroke:#2e7d32
+```
+
+**2. Lost update: two read-modify-write cycles**
+
+```mermaid
+sequenceDiagram
+    participant A as Transaction A
+    participant DB as Row: balance = 100
+    participant B as Transaction B
+    A->>DB: SELECT balance  (reads 100)
+    B->>DB: SELECT balance  (reads 100)
+    B->>DB: UPDATE balance = 100 + 10
+    B->>DB: COMMIT  (balance = 110)
+    A->>DB: UPDATE balance = 100 + 20
+    A->>DB: COMMIT  (balance = 120)
+    Note over DB: expected 130: B's deposit is LOST
+    Note over A,B: fix: UPDATE ... SET balance = balance + 20, or FOR UPDATE, or a version column
+```
+
+**3. Write skew: the anomaly snapshot isolation allows**
+
+```mermaid
+sequenceDiagram
+    participant A as Alice (REPEATABLE READ)
+    participant DB as doctors table
+    participant B as Bob (REPEATABLE READ)
+    A->>DB: count on-call = 2  (snapshot)
+    B->>DB: count on-call = 2  (snapshot)
+    A->>DB: UPDATE alice SET on_call = false
+    B->>DB: UPDATE bob SET on_call = false
+    Note over A,B: different rows: no write-write conflict
+    A->>DB: COMMIT ✓
+    B->>DB: COMMIT ✓
+    Note over DB: 0 doctors on call: invariant broken
+    Note over A,B: SERIALIZABLE (SSI) sees the rw-dependency cycle and aborts one of them
+```
+
+---
+
 ## 1. ACID
 
 | Property | Meaning | Implemented by |

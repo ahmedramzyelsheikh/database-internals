@@ -18,6 +18,55 @@ whole engine is one C file (the *amalgamation*, ~250 K lines including comments)
 
 ---
 
+## Diagrams at a glance
+
+> Rendered automatically by GitHub (Mermaid). Skim them before reading, and redraw them from memory after.
+
+**1. SQLite's layers**
+
+```mermaid
+flowchart TD
+    APP(["application: sqlite3_prepare_v2 / sqlite3_step"]) --> TOK["Tokenizer"]
+    TOK --> PAR["Parser (Lemon LALR)"]
+    PAR --> CG["Code generator + query planner (NGQP)"]
+    CG --> VDBE["VDBE: bytecode virtual machine<br/>OpenRead, SeekRowid, Column, ResultRow"]
+    VDBE --> BT["B-tree module<br/>table b-trees (rowid), index b-trees"]
+    BT --> PG["Pager<br/>page cache, transactions, locks,<br/>rollback journal or WAL"]
+    PG --> VFS["VFS: OS interface"]
+    VFS --> FILE[("lab.db + -journal or -wal / -shm")]
+```
+
+**2. File locking states (rollback-journal mode)**
+
+```mermaid
+stateDiagram-v2
+    [*] --> UNLOCKED
+    UNLOCKED --> SHARED: begin reading
+    SHARED --> RESERVED: first write (only ONE writer)
+    RESERVED --> PENDING: ready to commit, blocks new readers
+    PENDING --> EXCLUSIVE: existing readers have finished
+    EXCLUSIVE --> UNLOCKED: commit done (journal deleted)
+    SHARED --> UNLOCKED: read finished
+```
+
+**3. WAL mode: readers and the writer don't block each other**
+
+```mermaid
+sequenceDiagram
+    participant R as Reader
+    participant W as Writer
+    participant WAL as db-wal (+ wal-index in db-shm)
+    participant DB as main db file
+    R->>WAL: take end mark = frame 100 (my snapshot)
+    W->>WAL: append frames 101..140, last one marked commit
+    R->>WAL: read page 7: newest version at or before frame 100
+    R->>DB: page not in WAL: read from main file
+    Note over WAL,DB: checkpoint (default every 1000 pages)
+    WAL->>DB: copy frames back, then reset WAL when no reader needs it
+```
+
+---
+
 ## 1. Architecture
 
 ```text

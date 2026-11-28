@@ -13,6 +13,52 @@
 
 ---
 
+## Diagrams at a glance
+
+> Rendered automatically by GitHub (Mermaid). Skim them before reading, and redraw them from memory after.
+
+**1. The two WAL rules in action**
+
+```mermaid
+sequenceDiagram
+    participant T as Transaction
+    participant BP as Buffer pool
+    participant WB as WAL buffer
+    participant WD as WAL on disk
+    participant DD as Data file on disk
+    T->>BP: modify page P (pageLSN = 120)
+    T->>WB: WAL record, LSN 120
+    T->>WB: COMMIT record, LSN 150
+    WB->>WD: fsync up to LSN 150
+    Note over T,WD: Rule 2 (commit rule): COMMIT returns only now
+    WD-->>T: COMMIT OK
+    Note over BP,DD: Rule 1 (write-ahead): P may be written only if WAL is flushed past 120
+    BP->>DD: checkpointer writes page P later
+```
+
+**2. ARIES recovery: analysis, redo, undo**
+
+```mermaid
+flowchart LR
+    CK["last checkpoint<br/>(txn table + dirty page table)"] --> AN["Step 1 · ANALYSIS<br/>scan forward:<br/>find losers and dirty pages"]
+    AN --> RE["Step 2 · REDO<br/>from min recLSN:<br/>repeat history, apply every change<br/>whose LSN is greater than pageLSN"]
+    RE --> UN["Step 3 · UNDO<br/>roll back losers in reverse LSN order,<br/>write a CLR for each step"]
+    UN --> OPEN(["database open"])
+    PG["PostgreSQL: redo only<br/>(MVCC makes undo unnecessary)"] -.-> RE
+```
+
+**3. Full-page writes: why WAL spikes after a checkpoint**
+
+```mermaid
+flowchart TD
+    M(["modify page P"]) --> Q{"first change to P since<br/>the last checkpoint?"}
+    Q -->|"yes"| FPI["log the WHOLE 8 KiB page image<br/>(protects against a torn write)"]
+    Q -->|"no"| SMALL["log only the small change<br/>(~50-100 bytes)"]
+    FPI & SMALL --> APPLY["apply the change to P in the buffer pool"]
+```
+
+---
+
 ## 1. Why a log?
 
 Writing every modified page to its home location at commit (FORCE) is slow, because it means random I/O

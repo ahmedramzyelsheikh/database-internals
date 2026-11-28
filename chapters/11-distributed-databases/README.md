@@ -13,6 +13,69 @@
 
 ---
 
+## Diagrams at a glance
+
+> Rendered automatically by GitHub (Mermaid). Skim them before reading, and redraw them from memory after.
+
+**1. Replication topologies**
+
+```mermaid
+flowchart TB
+    subgraph single ["Single-leader"]
+        L1["leader"] -->|"WAL / log"| F1["follower"]
+        L1 --> F2["follower"]
+    end
+    subgraph multi ["Multi-leader"]
+        ML1["leader, region A"] <-->|"async, conflicts!"| ML2["leader, region B"]
+    end
+    subgraph leaderless ["Leaderless (Dynamo)"]
+        CL["client"] -->|"write to W of N"| N1["node 1"]
+        CL --> N2["node 2"]
+        CL --> N3["node 3"]
+    end
+    subgraph consensus ["Consensus (Raft per shard)"]
+        RL["Raft leader"] -->|"append entries"| RF1["follower"]
+        RL --> RF2["follower"]
+    end
+```
+
+**2. Two-phase commit and its blocking window**
+
+```mermaid
+sequenceDiagram
+    participant C as Coordinator
+    participant P1 as Participant 1
+    participant P2 as Participant 2
+    C->>P1: PREPARE
+    C->>P2: PREPARE
+    P1-->>C: YES (prepared, locks held)
+    P2-->>C: YES (prepared, locks held)
+    Note over C: decision COMMIT logged
+    C->>P1: COMMIT
+    C->>P2: COMMIT
+    P1-->>C: ACK
+    P2-->>C: ACK
+    Note over P1,P2: if C crashes after the votes, P1 and P2 are IN DOUBT:<br/>they cannot commit or abort alone and keep their locks
+```
+
+**3. Raft: the state of one server**
+
+```mermaid
+stateDiagram-v2
+    [*] --> Follower
+    Follower --> Candidate: election timeout (no heartbeat)
+    Candidate --> Leader: votes from a majority
+    Candidate --> Follower: sees a leader with term at least as high
+    Candidate --> Candidate: split vote, new term
+    Leader --> Follower: sees a higher term
+    note right of Leader
+        appends client commands to its log,
+        commits an entry once a majority stores it
+    end note
+```
+
+---
+
 ## 1. Why distribute?
 
 **Scalability** (more data or throughput than one machine), **availability** (survive node or
