@@ -19,7 +19,7 @@
 **1. The life of a query: every box is a later chapter**
 
 ```mermaid
-flowchart LR
+flowchart TD
     C(["Client"]) -->|"SQL text"| P["Parser"]
     P -->|"parse tree"| A["Analyzer / binder"]
     A -->|"query tree"| R["Rewriter<br/>views, rules, RLS"]
@@ -64,19 +64,23 @@ sequenceDiagram
 ```mermaid
 flowchart TB
     subgraph PG ["PostgreSQL: process per connection"]
+        direction LR
         PM["postmaster"] --> B1["backend 1"]
         PM --> B2["backend 2"]
         PM --> BG["checkpointer, bgwriter,<br/>walwriter, autovacuum"]
         B1 & B2 & BG --- SHM[("shared memory<br/>buffers, locks, WAL")]
     end
     subgraph MY ["MySQL: thread per connection"]
+        direction LR
         MS["mysqld process"] --> T1["thread 1"]
         MS --> T2["thread 2"]
         MS --> BT["purge, page cleaner,<br/>log writer threads"]
     end
     subgraph SL ["SQLite: embedded library"]
+        direction LR
         APP["your application"] --> LIB["sqlite3 library"] --> F[("single .db file")]
     end
+    PG ~~~ MY ~~~ SL
 ```
 
 ---

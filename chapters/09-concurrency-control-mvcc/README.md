@@ -18,7 +18,7 @@
 **1. Two-phase locking: grow, then shrink**
 
 ```mermaid
-flowchart LR
+flowchart TD
     S(["BEGIN"]) --> G1["lock A"] --> G2["lock B"] --> G3["lock C"]
     G3 --> LP{{"lock point:<br/>all locks held"}}
     LP --> R1["release A"] --> R2["release B"] --> R3["release C"] --> E(["END"])

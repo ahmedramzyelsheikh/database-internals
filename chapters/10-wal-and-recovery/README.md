@@ -39,7 +39,7 @@ sequenceDiagram
 **2. ARIES recovery: analysis, redo, undo**
 
 ```mermaid
-flowchart LR
+flowchart TD
     CK["last checkpoint<br/>(txn table + dirty page table)"] --> AN["Step 1 · ANALYSIS<br/>scan forward:<br/>find losers and dirty pages"]
     AN --> RE["Step 2 · REDO<br/>from min recLSN:<br/>repeat history, apply every change<br/>whose LSN is greater than pageLSN"]
     RE --> UN["Step 3 · UNDO<br/>roll back losers in reverse LSN order,<br/>write a CLR for each step"]

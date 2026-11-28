@@ -22,21 +22,26 @@
 ```mermaid
 flowchart TB
     subgraph single ["Single-leader"]
+        direction LR
         L1["leader"] -->|"WAL / log"| F1["follower"]
         L1 --> F2["follower"]
     end
     subgraph multi ["Multi-leader"]
+        direction LR
         ML1["leader, region A"] <-->|"async, conflicts!"| ML2["leader, region B"]
     end
     subgraph leaderless ["Leaderless (Dynamo)"]
+        direction LR
         CL["client"] -->|"write to W of N"| N1["node 1"]
         CL --> N2["node 2"]
         CL --> N3["node 3"]
     end
     subgraph consensus ["Consensus (Raft per shard)"]
+        direction LR
         RL["Raft leader"] -->|"append entries"| RF1["follower"]
         RL --> RF2["follower"]
     end
+    single ~~~ multi ~~~ leaderless ~~~ consensus
 ```
 
 **2. Two-phase commit and its blocking window**

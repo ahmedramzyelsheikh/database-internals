@@ -20,7 +20,7 @@
 **1. Inside the optimizer**
 
 ```mermaid
-flowchart LR
+flowchart TD
     QT["query tree"] --> RW["logical rewrites<br/>push-down, unnesting,<br/>view & CTE inlining"]
     RW --> ENUM["enumerate plans<br/>access paths x join orders<br/>x join algorithms"]
     STATS[("pg_statistic<br/>MCV, histogram,<br/>n_distinct, correlation")] --> CARD["cardinality<br/>estimation"]
@@ -33,7 +33,7 @@ flowchart LR
 **2. How a small error grows through joins**
 
 ```mermaid
-flowchart LR
+flowchart TD
     F1["filter on A<br/>est 1 000, true 10 000"] -->|"10x off"| J1["A join B<br/>est 5 000, true 200 000"]
     J1 -->|"40x off"| J2["... join C<br/>est 2 000, true 900 000"]
     J2 -->|"450x off"| PLAN["plan chosen:<br/>nested loop, because<br/>'only 2 000 rows'"]

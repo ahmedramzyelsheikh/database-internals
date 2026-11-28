@@ -40,21 +40,24 @@ flowchart LR
 ```mermaid
 flowchart TB
     subgraph leveled ["Leveled (RocksDB default)"]
+        direction LR
         A1["L1: 1 run"] -->|"merge 1 file into the<br/>overlapping files of L2"| A2["L2: 1 run, 10x"]
         A2 --> A3["L3: 1 run, 100x"]
         AN["low read and space amp,<br/>high write amp"]
     end
     subgraph tiered ["Tiered / size-tiered (Cassandra STCS)"]
+        direction LR
         B1["4 runs of size S"] -->|"merge all into one"| B2["1 run of size 4S"]
         B2 -->|"when 4 of them exist"| B3["1 run of size 16S"]
         BN["low write amp,<br/>higher read and space amp"]
     end
+    leveled ~~~ tiered
 ```
 
 **3. Which PostgreSQL index should I use?**
 
 ```mermaid
-flowchart TD
+flowchart LR
     S(["What does the query do?"]) --> EQ{"equality / range /<br/>ORDER BY on scalars?"}
     EQ -->|"yes"| BT["B-tree (default)"]
     EQ -->|"equality only,<br/>long keys"| HS["Hash"]
