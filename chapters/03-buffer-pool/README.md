@@ -10,6 +10,55 @@
 
 ---
 
+## Diagrams at a glance
+
+> Rendered automatically by GitHub (Mermaid). Skim them before reading, and redraw them from memory after.
+
+**1. `fetch_page(pid)`: hit, miss, eviction**
+
+```mermaid
+flowchart TD
+    REQ(["executor asks for page pid"]) --> LK{"pid in page table?"}
+    LK -->|"hit"| PIN["pin++ and usage count++"] --> RET(["return frame"])
+    LK -->|"miss"| FREE{"free frame available?"}
+    FREE -->|"yes"| READ
+    FREE -->|"no"| VICT["choose victim:<br/>unpinned, low usage count"]
+    VICT --> DIRTY{"victim dirty?"}
+    DIRTY -->|"no"| READ
+    DIRTY -->|"yes"| WAL["flush WAL up to page LSN<br/>(write-ahead rule)"] --> WR["write victim page to disk"] --> READ
+    READ["read pid from disk into frame<br/>update page table, pin = 1"] --> RET
+```
+
+**2. Life cycle of one buffer frame (clock-sweep)**
+
+```mermaid
+stateDiagram-v2
+    [*] --> Free
+    Free --> Pinned: page read in
+    Pinned --> Unpinned: last user releases it
+    Unpinned --> Pinned: hit, usage count +1 (max 5)
+    Unpinned --> Unpinned: clock hand passes, usage count -1
+    Unpinned --> Victim: clock hand finds usage count 0
+    Victim --> Flushing: page is dirty
+    Flushing --> Free: written to disk
+    Victim --> Free: page is clean
+```
+
+**3. Why a big scan does not wipe the cache**
+
+```mermaid
+flowchart LR
+    subgraph normal ["Normal access"]
+        Q1["index lookups,<br/>small scans"] --> POOL[("whole shared_buffers<br/>hot pages stay")]
+    end
+    subgraph ring ["Bulk read / VACUUM / COPY"]
+        Q2["seq scan of a table<br/>bigger than 1/4 of the pool"] --> RING[("small ring:<br/>256 KiB recycled")]
+    end
+    RING -. "never evicts" .-> POOL
+```
+
+---
+
 ## 1. What the buffer manager does
 
 The execution engine asks for *pages*, never for disk I/O. The buffer manager keeps a

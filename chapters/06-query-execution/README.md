@@ -10,6 +10,60 @@
 
 ---
 
+## Diagrams at a glance
+
+> Rendered automatically by GitHub (Mermaid). Skim them before reading, and redraw them from memory after.
+
+**1. The iterator (Volcano) model: rows are pulled from the top**
+
+```mermaid
+sequenceDiagram
+    participant LIM as Limit 10
+    participant SRT as Sort
+    participant HJ as Hash Join
+    participant HS as Hash (build)
+    participant S1 as Seq Scan customers
+    participant S2 as Seq Scan orders
+    LIM->>SRT: next()
+    SRT->>HJ: next() repeatedly (pipeline breaker: must read ALL)
+    HJ->>HS: build first
+    HS->>S1: next() until exhausted
+    S1-->>HS: customer rows
+    loop for every probe row
+        HJ->>S2: next()
+        S2-->>HJ: order row
+        HJ-->>SRT: joined row if it matches
+    end
+    SRT-->>LIM: smallest row
+    LIM-->>LIM: stop after 10 rows
+```
+
+**2. Hash join, including the spill to disk**
+
+```mermaid
+flowchart TD
+    B["Build: scan the SMALLER input<br/>insert into hash table on join key"] --> FIT{"fits in work_mem?"}
+    FIT -->|"yes"| P["Probe: scan the larger input,<br/>look each row up"] --> OUT(["joined rows"])
+    FIT -->|"no"| PART["Grace / hybrid: partition BOTH inputs<br/>by hash into N batches on disk"]
+    PART --> LOOP["for each batch i:<br/>build batch i of R, probe with batch i of S"] --> OUT
+    RUN["estimate was wrong at runtime"] -.->|"Batches: 8 (originally 1)"| PART
+```
+
+**3. Choosing a join algorithm**
+
+```mermaid
+flowchart TD
+    S(["R join S"]) --> EQJ{"equality predicate?"}
+    EQJ -->|"no: less-than, LIKE, ..."| NL["(block) nested loop"]
+    EQJ -->|"yes"| SMALL{"outer side tiny and<br/>index on inner key?"}
+    SMALL -->|"yes"| INL["index nested loop<br/>(+ Memoize if keys repeat)"]
+    SMALL -->|"no"| SORTED{"inputs already sorted<br/>or output must be sorted?"}
+    SORTED -->|"yes"| MJ["sort-merge join"]
+    SORTED -->|"no"| HJ["hash join<br/>build on the smaller side"]
+```
+
+---
+
 ## 1. Processing models
 
 ### Iterator / Volcano model (Graefe, 1994)

@@ -13,6 +13,62 @@
 
 ---
 
+## Diagrams at a glance
+
+> Rendered automatically by GitHub (Mermaid). Skim them before reading, and redraw them from memory after.
+
+**1. Searching for key 777777 (what the lab does by hand)**
+
+```mermaid
+flowchart TD
+    M["Metapage, block 0<br/>root = 412, level = 2"] --> R["Root, block 412<br/>separators: 136K, 273K, ... 730K, 866K"]
+    R -->|"rightmost separator ≤ 777777"| I["Internal, block 2128<br/>286 downlinks"]
+    I -->|"rightmost separator ≤ 777777"| L["Leaf, block 2135<br/>367 keys, sorted"]
+    L -->|"binary search hit"| T["heap TID (4953,156)"]
+    T --> H[("heap page 4953, line pointer 156")]
+    L <-->|"left / right sibling links"| L2["neighbour leaves<br/>for range scans"]
+```
+
+**2. Inserting a key**
+
+```mermaid
+flowchart TD
+    S(["insert key k"]) --> F["descend to the correct leaf"]
+    F --> Q{"room on the leaf?"}
+    Q -->|"yes"| INS["insert in sorted position"] --> DONE(["done"])
+    Q -->|"no"| SPL["split: allocate a new page,<br/>move upper half of the entries"]
+    SPL --> RM{"rightmost leaf with<br/>ascending keys?"}
+    RM -->|"yes"| UNEVEN["uneven split: left page<br/>stays ~fillfactor full"]
+    RM -->|"no"| EVEN["50 / 50 split"]
+    UNEVEN & EVEN --> UP["insert separator into the parent"]
+    UP --> PQ{"parent full?"}
+    PQ -->|"no"| DONE
+    PQ -->|"yes"| SPL2["split the parent too"] --> ROOTQ{"was it the root?"}
+    ROOTQ -->|"yes"| NEWROOT["new root: tree grows by one level"] --> DONE
+    ROOTQ -->|"no"| UP
+```
+
+**3. Secondary-index lookup: PostgreSQL vs InnoDB**
+
+```mermaid
+sequenceDiagram
+    participant Q as Query: WHERE email = 'a@b.c'
+    participant SI as Secondary index (email)
+    participant H as PostgreSQL heap
+    participant CI as InnoDB clustered index (PK)
+    Note over Q,H: PostgreSQL: index stores the TID
+    Q->>SI: descend B+Tree
+    SI-->>Q: TID (block 17, item 3)
+    Q->>H: read heap page 17 directly
+    Note over Q,CI: InnoDB: index stores the primary key
+    Q->>SI: descend B+Tree
+    SI-->>Q: PK value 98231
+    Q->>CI: second descent by PK
+    CI-->>Q: full row in the leaf
+```
+
+---
+
 ## 1. From binary search trees to B+Trees
 
 A balanced binary tree on 1 billion keys has height ≈ 30 → 30 random I/Os per lookup.

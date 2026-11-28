@@ -12,6 +12,75 @@
 
 ---
 
+## Diagrams at a glance
+
+> Rendered automatically by GitHub (Mermaid). Skim them before reading, and redraw them from memory after.
+
+**1. The life of a query: every box is a later chapter**
+
+```mermaid
+flowchart LR
+    C(["Client"]) -->|"SQL text"| P["Parser"]
+    P -->|"parse tree"| A["Analyzer / binder"]
+    A -->|"query tree"| R["Rewriter<br/>views, rules, RLS"]
+    R --> O["Optimizer<br/>(Ch. 07, 17)"]
+    O -->|"plan tree"| E["Executor<br/>(Ch. 06, 15, 16)"]
+    E --> AM["Access methods<br/>heap, B+Tree, LSM<br/>(Ch. 02, 04, 05)"]
+    AM --> BM["Buffer manager<br/>(Ch. 03)"]
+    BM <-->|"8 KiB pages"| D[("Data files")]
+    E --> TX["Lock manager / MVCC<br/>(Ch. 08, 09)"]
+    E --> LOG["Log manager / WAL<br/>(Ch. 10)"]
+    LOG --> W[("WAL files")]
+    CAT[("Catalog<br/>pg_class, pg_attribute")] -.-> A
+    ST[("Statistics<br/>pg_statistic")] -.-> O
+```
+
+**2. An `UPDATE` from statement to durable commit**
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Client
+    participant B as Backend process
+    participant L as Lock manager
+    participant BP as Buffer pool
+    participant W as WAL buffer
+    participant D as Disk
+    C->>B: UPDATE accounts SET ... WHERE id = 42
+    B->>L: row lock on id 42
+    B->>BP: pin page, write new tuple version
+    B->>W: append WAL record (LSN 0/1A2B)
+    Note over BP: page is dirty, NOT written yet
+    C->>B: COMMIT
+    B->>W: append commit record
+    W->>D: fsync WAL up to commit LSN
+    D-->>B: durable
+    B-->>C: COMMIT OK
+    Note over BP,D: later: checkpointer / bgwriter write the page
+```
+
+**3. Process models compared**
+
+```mermaid
+flowchart TB
+    subgraph PG ["PostgreSQL: process per connection"]
+        PM["postmaster"] --> B1["backend 1"]
+        PM --> B2["backend 2"]
+        PM --> BG["checkpointer, bgwriter,<br/>walwriter, autovacuum"]
+        B1 & B2 & BG --- SHM[("shared memory<br/>buffers, locks, WAL")]
+    end
+    subgraph MY ["MySQL: thread per connection"]
+        MS["mysqld process"] --> T1["thread 1"]
+        MS --> T2["thread 2"]
+        MS --> BT["purge, page cleaner,<br/>log writer threads"]
+    end
+    subgraph SL ["SQLite: embedded library"]
+        APP["your application"] --> LIB["sqlite3 library"] --> F[("single .db file")]
+    end
+```
+
+---
+
 ## 1. The big picture
 
 ```text

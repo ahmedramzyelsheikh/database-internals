@@ -10,6 +10,58 @@
 
 ---
 
+## Diagrams at a glance
+
+> Rendered automatically by GitHub (Mermaid). Skim them before reading, and redraw them from memory after.
+
+**1. From a table to a single value**
+
+```mermaid
+flowchart TD
+    T["Table orders<br/>(relation, OID 16384)"] --> F["Files: base/db_oid/relfilenode<br/>1 GiB segments + _fsm + _vm forks"]
+    F --> P["Page / block: 8 KiB<br/>unit of I/O, caching, WAL"]
+    P --> H["Page header 24 B<br/>pd_lsn, pd_lower, pd_upper"]
+    P --> LP["Line pointer array<br/>4 B each, grows forward"]
+    P --> TU["Tuples, grow backward<br/>from the end of the page"]
+    LP -->|"points to"| TU
+    TU --> TH["Tuple header 23 B<br/>xmin, xmax, t_ctid, infomask"]
+    TU --> NB["Null bitmap"]
+    TU --> DATA["Column values<br/>aligned to typalign"]
+    TID(["ctid = (block, line pointer)<br/>stable address used by indexes"]) -.-> LP
+```
+
+**2. What an `UPDATE` leaves on the page (MVCC)**
+
+```mermaid
+flowchart LR
+    subgraph before ["Before"]
+        V1a["v1: balance 1000<br/>xmin 686, xmax 0<br/>ctid (0,1)"]
+    end
+    subgraph after ["After UPDATE by xid 687"]
+        V1b["v1: balance 1000<br/>xmin 686, xmax 687"] -->|"t_ctid"| V2["v2: balance 1050<br/>xmin 687, xmax 0<br/>ctid (6,59)"]
+    end
+    subgraph pruned ["After commit + next reader"]
+        LPD["lp 1: LP_DEAD<br/>space reclaimed"]
+        V2b["v2 stays at (6,59)"]
+    end
+    before --> after --> pruned
+```
+
+**3. Where does a wide value go? (TOAST)**
+
+```mermaid
+flowchart TD
+    S(["Row being written"]) --> Q1{"Row bigger than<br/>~2 KiB?"}
+    Q1 -->|"no"| IN["Store inline in the heap page"]
+    Q1 -->|"yes"| C["Try compressing wide columns<br/>pglz or lz4"]
+    C --> Q2{"Now small enough?"}
+    Q2 -->|"yes"| INC["Store compressed, inline"]
+    Q2 -->|"no"| OUT["Move value out of line<br/>into pg_toast table as ~2 KiB chunks"]
+    OUT --> PTR["Heap keeps an 18-byte TOAST pointer"]
+```
+
+---
+
 ## 1. Why pages?
 
 Storage devices are **block devices**: an SSD reads/writes in units of 4–16 KiB, an HDD

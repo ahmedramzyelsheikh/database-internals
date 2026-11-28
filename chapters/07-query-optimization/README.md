@@ -13,6 +13,50 @@
 
 ---
 
+## Diagrams at a glance
+
+> Rendered automatically by GitHub (Mermaid). Skim them before reading, and redraw them from memory after.
+
+**1. Inside the optimizer**
+
+```mermaid
+flowchart LR
+    QT["query tree"] --> RW["logical rewrites<br/>push-down, unnesting,<br/>view & CTE inlining"]
+    RW --> ENUM["enumerate plans<br/>access paths x join orders<br/>x join algorithms"]
+    STATS[("pg_statistic<br/>MCV, histogram,<br/>n_distinct, correlation")] --> CARD["cardinality<br/>estimation"]
+    CARD --> COST["cost model<br/>seq_page_cost, random_page_cost,<br/>cpu_tuple_cost"]
+    ENUM --> COST
+    COST --> BEST(["cheapest plan"])
+    ENUM -.->|"more than 12 relations"| GEQO["GEQO<br/>genetic search"]
+```
+
+**2. How a small error grows through joins**
+
+```mermaid
+flowchart LR
+    F1["filter on A<br/>est 1 000, true 10 000"] -->|"10x off"| J1["A join B<br/>est 5 000, true 200 000"]
+    J1 -->|"40x off"| J2["... join C<br/>est 2 000, true 900 000"]
+    J2 -->|"450x off"| PLAN["plan chosen:<br/>nested loop, because<br/>'only 2 000 rows'"]
+    PLAN --> SLOW(["query runs for minutes"])
+```
+
+**3. Prepared statements: custom vs generic plans**
+
+```mermaid
+stateDiagram-v2
+    [*] --> Custom: first 5 executions
+    Custom --> Custom: plan with the real parameter values
+    Custom --> Generic: generic plan cost is not much worse than the average custom plan
+    Generic --> Generic: reuse one plan with placeholder values
+    note right of Generic
+        Risky with skewed data:
+        the estimate uses an average,
+        not the actual value
+    end note
+```
+
+---
+
 ## 1. The optimizer pipeline
 
 ```text

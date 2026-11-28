@@ -10,6 +10,66 @@
 
 ---
 
+## Diagrams at a glance
+
+> Rendered automatically by GitHub (Mermaid). Skim them before reading, and redraw them from memory after.
+
+**1. LSM-tree write path and read path**
+
+```mermaid
+flowchart LR
+    subgraph write ["Write path"]
+        W(["put(k, v)"]) --> WAL[("WAL append")]
+        WAL --> MT["memtable<br/>sorted, in RAM"]
+        MT -->|"full: freeze + flush"| L0["L0 SSTables<br/>may overlap"]
+        L0 -->|"compaction"| L1["L1: one sorted run"]
+        L1 -->|"compaction"| L2["L2: 10x larger"]
+    end
+    subgraph read ["Read path for key k"]
+        R(["get(k)"]) --> RM{"in memtable?"}
+        RM -->|"no"| RL0{"L0 files,<br/>newest first"}
+        RL0 -->|"Bloom says no"| RL1{"L1 file whose<br/>range covers k"}
+        RL1 -->|"Bloom says maybe"| BLK["read ONE data block<br/>via fence pointers"]
+        RM -->|"yes"| HIT(["value or tombstone"])
+        BLK --> HIT
+    end
+```
+
+**2. Leveled vs tiered compaction**
+
+```mermaid
+flowchart TB
+    subgraph leveled ["Leveled (RocksDB default)"]
+        A1["L1: 1 run"] -->|"merge 1 file into the<br/>overlapping files of L2"| A2["L2: 1 run, 10x"]
+        A2 --> A3["L3: 1 run, 100x"]
+        AN["low read and space amp,<br/>high write amp"]
+    end
+    subgraph tiered ["Tiered / size-tiered (Cassandra STCS)"]
+        B1["4 runs of size S"] -->|"merge all into one"| B2["1 run of size 4S"]
+        B2 -->|"when 4 of them exist"| B3["1 run of size 16S"]
+        BN["low write amp,<br/>higher read and space amp"]
+    end
+```
+
+**3. Which PostgreSQL index should I use?**
+
+```mermaid
+flowchart TD
+    S(["What does the query do?"]) --> EQ{"equality / range /<br/>ORDER BY on scalars?"}
+    EQ -->|"yes"| BT["B-tree (default)"]
+    EQ -->|"equality only,<br/>long keys"| HS["Hash"]
+    S --> MV{"contains / overlaps on<br/>arrays, jsonb, full text?"}
+    MV -->|"yes"| GIN["GIN (inverted index)"]
+    S --> GEO{"geometry, ranges,<br/>nearest neighbour, exclusion?"}
+    GEO -->|"yes"| GIST["GiST / SP-GiST"]
+    S --> BIG{"huge append-only table,<br/>column follows row order?"}
+    BIG -->|"yes"| BRIN["BRIN (KBs, lossy)"]
+    S --> ANY{"equality on any subset<br/>of many columns?"}
+    ANY -->|"yes"| BLOOM["bloom extension"]
+```
+
+---
+
 ## 1. Why another index structure?
 
 A B+Tree updates pages **in place**: each random insert dirties a leaf page somewhere on
